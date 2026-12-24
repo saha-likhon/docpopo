@@ -5,14 +5,14 @@ async function relock(src,pw,name){await lib('jspdf@2.5.2/dist/jspdf.umd.min.js'
 async function ocr(l){const f=files()[0];say('Reading… first run downloads language data.');await lib('tesseract.js@5.1.1/dist/tesseract.min.js');const w=await Tesseract.createWorker(l),r=await w.recognize(f);await w.terminate();out.textContent='';say(r.data.text)}
 async function place(){const d=await load(files()[0]),p=d.getPages()[N('page')-1];if(!p)throw Error('No such page');const{width:w,height:h}=p.getSize();return{d,p,w,h,x:w*Number(V('x'))/100,y:h*Number(V('y'))/100}}
 // Bijoy (SutonnyMJ)
-const U='অ ই ঈ উ ঊ ঋ এ ঐ ও ঔ ক খ গ ঘ ঙ চ ছ জ ঝ ঞ ট ঠ ড ঢ ণ ত থ দ ধ ন প ফ ব ভ ম য র ল শ ষ স হ ড় ঢ় য় ৎ ং ঃ ঁ া ি ী ু ূ ৃ ে ৈ ৗ । ০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯'.split(' '),B='A B C D E F G H I J K L M N O P Q R S T U V W X Y Z _ ` a b c d e f g h i j k l m n o p q r s t u v w x y ~ „ † ‰ Š | 0 1 2 3 4 5 6 7 8 9'.split(' ');
+const U='অ ই ঈ উ ঊ ঋ এ ঐ ও ঔ ক খ গ ঘ ঙ চ ছ জ ঝ ঞ ট ঠ ড ঢ ণ ত থ দ ধ ন প ফ ব ভ ম য র ল শ ষ স হ ড় ঢ় য় ৎ ং ঃ ঁ া ি ী ু ূ ৃ ে ৈ ৗ । ০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯'.split(' '),B='A B C D E F G H I J K L M N O P Q R S T U V W X Y Z _ ` a b c d e f g h i j k l m n o p q r s t u v w x y ~ „ † ‰ Š | 0 1 2 3 4 5 6 7 8 9'.split(' ');
 const PAIRS=[['ক্ষ','¶'],['জ্ঞ','Á'],['ঞ্চ','Â'],['ঙ্গ','½'],['ক্ত','³'],['আ','Av'],['্য','¨'],['্র','Ö'],['্','&'],...U.map((u,i)=>[u,B[i]])];
-const nfc=s=>s.normalize('NFC').replace(/\u09a1\u09bc/g,'ড়').replace(/\u09a2\u09bc/g,'ঢ়').replace(/\u09af\u09bc/g,'য়');
-const CL='(?:[ক-হড়ঢ়য়ৎ](?:্[ক-হড়ঢ়য়])*)';
+const nfc=s=>s.normalize('NFC').replace(/\u09a1\u09bc/g,'ড়').replace(/\u09a2\u09bc/g,'ঢ়').replace(/\u09af\u09bc/g,'য়');
+const CL='(?:[ক-হড়ঢ়য়ৎ](?:্[ক-হড়ঢ়য়])*)';
 function toB(s){s=nfc(s).replace(/\u09cb/g,'\u09c7\u09be').replace(/\u09cc/g,'\u09c7\u09d7').replace(new RegExp(`(${CL})([িেৈ])`,'g'),'$2$1').replace(new RegExp(`র্(${CL})`,'g'),'$1©');for(const[u,b]of PAIRS)s=s.split(u).join(b);return s}
 function toU(s){s=s.replace(/‡/g,'†').replace(/ˆ/g,'‰').replace(/«/g,'Ö');for(const[u,b]of [...PAIRS].sort((a,b)=>b[1].length-a[1].length))s=s.split(b).join(u);return nfc(s.replace(new RegExp(`(${CL})©`,'g'),'র্$1').replace(new RegExp(`([িেৈ])(${CL})`,'g'),'$2$1').replace(/\u09c7\u09be/g,'\u09cb').replace(/\u09c7\u09d7/g,'\u09cc'))}
 // Phonetic
-const C={kkh:'ক্ষ',kh:'খ',gh:'ঘ',Ng:'ঙ',ng:'ং',ch:'ছ',jh:'ঝ',NG:'ঞ',Th:'ঠ',Dh:'ঢ',th:'থ',dh:'ধ',ph:'ফ',bh:'ভ',sh:'শ',Sh:'ষ',Rh:'ঢ়',k:'ক',g:'গ',c:'চ',j:'জ',T:'ট',D:'ড',N:'ণ',t:'ত',d:'দ',n:'ন',p:'প',f:'ফ',b:'ব',v:'ভ',m:'ম',z:'য',r:'র',l:'ল',s:'স',h:'হ',R:'ড়',y:'য়',Y:'য়'},W={OI:['ঐ','ৈ'],OU:['ঔ','ৌ'],rri:['ঋ','ৃ'],a:['আ','া'],i:['ই','ি'],I:['ঈ','ী'],u:['উ','ু'],U:['ঊ','ূ'],e:['এ','ে'],O:['ও','ো'],o:['অ','']},RX=new RegExp([...Object.keys(W),...Object.keys(C),',,','\\.'].sort((a,b)=>b.length-a.length).join('|'),'g');
+const C={kkh:'ক্ষ',kh:'খ',gh:'ঘ',Ng:'ঙ',ng:'ং',ch:'ছ',jh:'ঝ',NG:'ঞ',Th:'ঠ',Dh:'ঢ',th:'থ',dh:'ধ',ph:'ফ',bh:'ভ',sh:'শ',Sh:'ষ',Rh:'ঢ়',k:'ক',g:'গ',c:'চ',j:'জ',T:'ট',D:'ড',N:'ণ',t:'ত',d:'দ',n:'ন',p:'প',f:'ফ',b:'ব',v:'ভ',m:'ম',z:'য',r:'র',l:'ল',s:'স',h:'হ',R:'ড়',y:'য়',Y:'য়'},W={OI:['ঐ','ৈ'],OU:['ঔ','ৌ'],rri:['ঋ','ৃ'],a:['আ','া'],i:['ই','ি'],I:['ঈ','ী'],u:['উ','ু'],U:['ঊ','ূ'],e:['এ','ে'],O:['ও','ো'],o:['অ','']},RX=new RegExp([...Object.keys(W),...Object.keys(C),',,','\\.'].sort((a,b)=>b.length-a.length).join('|'),'g');
 function phon(s){let con=false;return s.split(RX).reduce((o,gap,i)=>{if(i){const t=s.match(RX)[i-1];if(W[t]){o+=W[t][con?1:0];con=false}else if(C[t]){o+=C[t];con=t!='ng'}else{o+=t=='.'?'।':'্';con=false}}if(gap){o+=gap;con=false}return o},'')}
 Object.assign(X,{
 async 'protect-pdf'(){const pw=V('password');if(!/^[\x20-\x7e]{4,32}$/.test(pw))throw Error('Use a password of 4 to 32 English characters');await relock(await open_(),pw,'protected.pdf');say('Basic 40-bit protection: deters casual opening only. Pages are images.')},
@@ -34,4 +34,4 @@ async 'heic-to-jpg'(){const f=files()[0];await lib('heic2any@0.0.4/dist/heic2any
 'image-to-text':()=>ocr('eng'),ocr:()=>ocr('eng+ben'),
 async 'qr-scanner'(){const c=await full();await lib('jsqr@1.4.0/dist/jsQR.js');const d=c.getContext('2d').getImageData(0,0,c.width,c.height),r=jsQR(d.data,c.width,c.height);if(!r)throw Error('No QR code found');say(r.data)},
 async 'barcode-generator'(){await lib('jsbarcode@3.11.6/dist/JsBarcode.all.min.js');const c=document.createElement('canvas');try{JsBarcode(c,V('code'))}catch{throw Error('Use English letters and numbers')}await png(c,'barcode.png')}});
-for(const k in X){const f=X[k];X[k]=async()=>{try{await f()}catch(e){out.textContent='⚠️ '+e.message}}}
+

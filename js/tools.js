@@ -1,5 +1,6 @@
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let ID='';
 const out=$('#out'),V=id=>$('#'+id).value,N=id=>{const n=Number(V(id));if(!(n>0))throw Error(id+' must be above 0');return n};
-function save(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.className='btn go';a.textContent='Download '+name+' ('+Math.ceil(blob.size/1024)+' KB)';if(blob.type.startsWith('image')){const i=new Image;i.src=u;out.append(i)}out.append(a,' ')}
+function save(blob,name){done();const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.className='btn go';a.textContent='Download '+name+' ('+Math.ceil(blob.size/1024)+' KB)';if(blob.type.startsWith('image')){const i=new Image;i.src=u;out.append(i)}out.append(a,' ')}
 const say=s=>{const p=document.createElement('pre');p.style.whiteSpace='pre-wrap';p.textContent=s;out.append(p)};
 const files=()=>{const f=[...$('#file').files];if(!f.length)throw Error('Choose a file first / আগে ফাইল বেছে নিন');return f};
 const pdfSave=async(d,n)=>save(new Blob([await d.save()],{type:'application/pdf'}),n);
@@ -33,5 +34,3 @@ function other(){
  if(ID=='percentage-calculator')say(Number(V('percent'))*Number(V('of'))/100);
  if(ID=='password-generator'){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*',n=Math.min(N('length')|0,128);let s='';while(s.length<n){const x=crypto.getRandomValues(new Uint8Array(1))[0];if(x<256-256%c.length)s+=c[x%c.length]}say(s)}
  if(ID=='qr-generator'){qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];const q=qrcode(0,'M');q.addData(V('link'));q.make();const i=new Image;i.src=q.createDataURL(8,16);const a=document.createElement('a');a.href=i.src;a.download='qr.gif';a.className='btn go';a.textContent='Download QR';out.append(i,a)}}
-$('#go').onclick=async()=>{out.textContent='';$('#go').disabled=true;try{const k=$('#file')?.accept;if(window.X?.[ID]){await X[ID]();$('#go').disabled=false;return}await(k=='.pdf'||ID=='jpg-to-pdf'?pdf():k?image():other())}catch(e){out.textContent='⚠️ '+e.message}$('#go').disabled=false};
-const dz=$('.drop');if(dz){dz.ondragover=e=>e.preventDefault();dz.ondrop=e=>{e.preventDefault();$('#file').files=e.dataTransfer.files}}
