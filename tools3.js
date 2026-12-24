@@ -1,82 +1,37 @@
-import {$,files,hooks,msg,val,base,download,jpeg,run} from './app.js';
-const tool=document.body.dataset.tool,cv=$('#cv'),g=cv?.getContext('2d',{willReadFrequently:true});
-const image=async f=>{try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch{throw Error('This file is not a readable image.')}};
-const on=(id,ev,fn)=>$('#'+id)?.addEventListener(ev,fn);
-on('copy','click',()=>navigator.clipboard.writeText($('#result').value).then(()=>msg('Copied.'),()=>msg('Copying was blocked. Select the text and copy it.',true)));
-
-// Job photo, signature and healing brush
-let img,undo=[],last;
-function draw(){if(!img)return;const sig=tool==='signature-resizer';cv.width=300;cv.height=sig?80:300;g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
-  const s=Math[sig?'min':'max'](cv.width/img.width,cv.height/img.height)*val('zoom'),w=img.width*s,h=img.height*s;
-  g.drawImage(img,(cv.width-w)*val('px')/100,(cv.height-h)*val('py')/100,w,h);
-  if(sig&&$('#clean').checked){const d=g.getImageData(0,0,300,80),p=d.data;for(let i=0;i<p.length;i+=4)if(p[i]*.3+p[i+1]*.6+p[i+2]*.1>150)p[i]=p[i+1]=p[i+2]=255;g.putImageData(d,0,0)}}
-hooks.change=async()=>{img=null;undo=[];if(!cv)return;cv.width=cv.height=0;if(!files[0])return;
-  try{img=await image(files[0])}catch(e){return msg(e.message,true)}
-  if(tool!=='spot-healing-brush')return draw();
-  const s=Math.min(1,Math.sqrt(16e6/(img.width*img.height)));cv.width=img.width*s;cv.height=img.height*s;g.drawImage(img,0,0,cv.width,cv.height)};
-const need=()=>{if(!img)throw Error('Add an image first.')};
-async function photo(kb,name){need();draw();for(let q=.95;q>.2;q-=.05){const b=await jpeg(cv,q);if(b.size<=kb*1000){download(b,name,'image/jpeg');return `Done: ${(b.size/1000).toFixed(1)} KB, ${cv.width} × ${cv.height} px.`}}throw Error('Could not get under the size limit.')}
-run['job-application-photo']=()=>photo(100,'job-photo.jpg');
-run['signature-resizer']=()=>photo(60,'signature.jpg');
-if(['job-application-photo','signature-resizer'].includes(tool))document.querySelector('main').addEventListener('input',e=>e.target.id!=='file'&&draw());
-
-// Find the nearby patch whose surrounding ring matches best, then blend it in with colour correction
-function heal(x,y,r){const R=Math.ceil(r*1.5),n=2*R+1,at=(a,b)=>g.getImageData(a-R,b-R,n,n),t=at(x,y),T=t.data,ring=[];
-  for(let j=0;j<n;j+=2)for(let i=0;i<n;i+=2){const d=Math.hypot(i-R,j-R),X=x+i-R,Y=y+j-R;if(d>r&&d<=R&&X>=0&&Y>=0&&X<cv.width&&Y<cv.height)ring.push((j*n+i)*4)}
-  if(!ring.length)return;let best;
-  for(const k of [2.3,3.2])for(let a=0;a<16;a++){const sx=Math.round(x+Math.cos(a*Math.PI/8)*r*k),sy=Math.round(y+Math.sin(a*Math.PI/8)*r*k);
-    if(sx<R||sy<R||sx>=cv.width-R||sy>=cv.height-R)continue;const S=at(sx,sy).data,off=[0,0,0];
-    for(const p of ring)for(let c=0;c<3;c++)off[c]+=(T[p+c]-S[p+c])/ring.length;
-    let err=0;for(const p of ring)for(let c=0;c<3;c++)err+=(T[p+c]-S[p+c]-off[c])**2;
-    if(!best||err<best.err)best={err,S,off}}
-  if(!best)return;
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const d=Math.hypot(i-R,j-R);if(d>r)continue;const p=(j*n+i)*4,a=Math.min(1,(r-d)/(r*.35));for(let c=0;c<3;c++)T[p+c]=T[p+c]*(1-a)+(best.S[p+c]+best.off[c])*a}
-  g.putImageData(t,x-R,y-R)}
-if(tool==='spot-healing-brush'){cv.style.touchAction='none';let down=false;
-  const dab=e=>{const b=cv.getBoundingClientRect(),x=Math.round((e.clientX-b.left)*cv.width/b.width),y=Math.round((e.clientY-b.top)*cv.height/b.height),r=+val('size');if(last&&Math.hypot(x-last[0],y-last[1])<r/2)return;last=[x,y];heal(x,y,r)};
-  cv.onpointerdown=e=>{if(!img)return;down=true;last=null;undo.push(g.getImageData(0,0,cv.width,cv.height));if(undo.length>5)undo.shift();cv.setPointerCapture(e.pointerId);dab(e)};
-  cv.onpointermove=e=>down&&dab(e);cv.onpointerup=cv.onpointercancel=()=>down=false;
-  on('undo','click',()=>{const d=undo.pop();if(d)g.putImageData(d,0,0)})}
-run['spot-healing-brush']=()=>new Promise((ok,no)=>{need();cv.toBlob(b=>{if(!b)return no(Error('The image is too large to save.'));download(b,base()+'-healed.png','image/png');ok()},'image/png')});
-
-run['bangla-ocr']=async()=>{const {default:T}=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js').catch(()=>{throw Error('The OCR library did not load. Check your connection.')});
-  const w=await T.createWorker('ben',1,{logger:m=>msg(`${m.status} ${Math.round(m.progress*100)}%`)});
-  try{const {data}=await w.recognize(files[0]);$('#result').value=data.text.trim();if(!data.text.trim())throw Error('No Bangla text was found.')}finally{await w.terminate()}};
-
-if(tool==='bijoy-unicode-converter'){const lib=await import('./vendor/bijoy/index.js');
-  on('toU','click',()=>$('#result').value=lib.bijoyToUnicode(val('text')));on('toB','click',()=>$('#result').value=lib.unicodeToBijoy(val('text')))}
-if(tool==='bangla-typing-phonetic'){const {default:O}=await import('./vendor/avro.js');on('text','input',()=>$('#result').value=O.Avro.Phonetic.parse(val('text')))}
-
-// Invoice and agreement
-const doc=$('#doc');
-const el=(tag,text='',kids=[])=>{const e=document.createElement(tag);e.textContent=text;e.append(...kids);return e};
-const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-let logo;
-function addItem(){const row=el('p');row.className='row';for(const [ph,type] of [['Item','text'],['Qty','number'],['Price','number']]){const i=el('input');i.type=type;i.min=0;i.step='any';i.placeholder=ph;i.ariaLabel=ph;row.append(i)}
-  const x=el('button','Remove');x.type='button';x.onclick=()=>{row.remove();invoice()};row.append(x);$('#items').append(row)}
-function invoice(){const money=n=>`${val('cur')} ${n.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`;let sub=0;
-  const rows=[...$('#items').children].map(r=>{const [a,b,c]=[...r.querySelectorAll('input')].map(i=>i.value),t=Math.round((+b)*(+c)*100)/100;sub+=t;return el('tr','',[a,b||'0',money(+c),money(t)].map(v=>el('td',v)))});
-  const tax=Math.round(sub*val('tax'))/100,im=el('img');if(logo){im.src=logo;im.alt='Logo'}
-  const sum=(l,v)=>el('tr','',[el('th',l),el('th'),el('th'),el('th',money(v))]);
-  doc.replaceChildren(...(logo?[im]:[]),el('h2',`Invoice ${val('no')}`),el('div',`Date: ${val('date')}\n\nFrom:\n${val('from')}\n\nBill to:\n${val('to')}\n`),
-    el('table','',[el('tr','',['Item','Qty','Price','Amount'].map(v=>el('th',v))),...rows,sum('Subtotal',sub),sum(`Tax ${+val('tax')}%`,tax),sum('Total',sub+tax)]))}
-function clauses(){const v=id=>val(id).trim()||'__________';
-  return ['SERVICE AGREEMENT',`This agreement is between ${v('provider')} (Provider) and ${v('client')} (Client).`,
-  `1. Services\nThe Provider will deliver: ${v('service')}`,`2. Term\nFrom ${v('start')} to ${v('end')}.`,`3. Fee and payment\nThe fee is ${val('cur')} ${v('fee')}. Payment terms: ${v('terms')}.`,
-  '4. Changes\nChanges to the services or fee must be agreed in writing.','5. Confidentiality\nEach party will keep the other’s non-public information confidential.',
-  '6. Ownership\nAfter full payment, the Client owns the work made specifically under this agreement. The Provider keeps its existing tools and know-how.',
-  `7. Ending the agreement\nEither party may end it with ${v('notice')} days’ written notice. The Client will pay for work done up to that date.`,`8. Governing law\nThe laws of ${v('law')} apply.`,
-  `Provider signature: ____________________\nName: ${v('provider')}\nDate: ________`,`Client signature: ____________________\nName: ${v('client')}\nDate: ________`]}
-const agreement=()=>doc.replaceChildren(...clauses().map((c,i)=>el(i?'p':'h2',c)));
-if(doc){const render=tool==='invoice-generator'?invoice:agreement;
-  if(tool==='invoice-generator'){$('#date').value=today();addItem();on('add','click',()=>{addItem();invoice()});
-    on('logo','change',e=>{const r=new FileReader();r.onload=()=>{logo=r.result;invoice()};if(e.target.files[0])r.readAsDataURL(e.target.files[0])})}
-  document.querySelector('main').addEventListener('input',render);render();run[tool]=async()=>{window.print();return 'Choose “Save as PDF” in the print window.'}}
-on('word','click',async()=>{try{const {default:Z}=await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm'),z=new Z(),ns='http://schemas.openxmlformats.org/';
-  const esc=s=>s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const paras=clauses().map((c,i)=>'<w:p><w:pPr><w:spacing w:after="200"/></w:pPr><w:r>'+(i?'':'<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>')+c.split('\n').map(l=>`<w:t xml:space="preserve">${esc(l)}</w:t>`).join('<w:br/>')+'</w:r></w:p>').join('');
-  z.file('[Content_Types].xml',`<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`);
-  z.file('_rels/.rels',`<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
-  z.file('word/document.xml',`<w:document xmlns:w="${ns}wordprocessingml/2006/main"><w:body>${paras}</w:body></w:document>`);
-  download(await z.generateAsync({type:'blob'}),'service-agreement.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document')}
-  catch{msg('Could not create the Word file. Check your connection and try again.',true)}});
+const png=async(c,n)=>save(await toBlob(c,'image/png'),n);
+const full=async()=>{const i=await bmp(),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);return c};
+async function open_(pw){await lib('pdfjs-dist@3.11.174/build/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdfjs-dist@3.11.174/build/pdf.worker.min.js';return pdfjsLib.getDocument({data:await files()[0].arrayBuffer(),password:pw,isEvalSupported:false}).promise.catch(e=>{throw Error(e.name=='PasswordException'?'Wrong or missing password':e.message)})}
+async function relock(src,pw,name){await lib('jspdf@2.5.2/dist/jspdf.umd.min.js');let j;for(let n=1;n<=src.numPages;n++){const p=await src.getPage(n),v=p.getViewport({scale:1}),c=await render(p,2),size=[v.width,v.height],o=v.width>v.height?'l':'p';if(!j)j=new jspdf.jsPDF({unit:'pt',format:size,orientation:o,...(pw&&{encryption:{userPassword:pw,ownerPassword:crypto.randomUUID(),userPermissions:['print']}})});else j.addPage(size,o);j.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,v.width,v.height)}save(j.output('blob'),name)}
+async function ocr(l){const f=files()[0];say('Reading… first run downloads language data.');await lib('tesseract.js@5.1.1/dist/tesseract.min.js');const w=await Tesseract.createWorker(l),r=await w.recognize(f);await w.terminate();out.textContent='';say(r.data.text)}
+async function place(){const d=await load(files()[0]),p=d.getPages()[N('page')-1];if(!p)throw Error('No such page');const{width:w,height:h}=p.getSize();return{d,p,w,h,x:w*Number(V('x'))/100,y:h*Number(V('y'))/100}}
+// Bijoy (SutonnyMJ)
+const U='অ ই ঈ উ ঊ ঋ এ ঐ ও ঔ ক খ গ ঘ ঙ চ ছ জ ঝ ঞ ট ঠ ড ঢ ণ ত থ দ ধ ন প ফ ব ভ ম য র ল শ ষ স হ ড় ঢ় য় ৎ ং ঃ ঁ া ি ী ু ূ ৃ ে ৈ ৗ । ০ ১ ২ ৩ ৪ ৫ ৬ ৭ ৮ ৯'.split(' '),B='A B C D E F G H I J K L M N O P Q R S T U V W X Y Z _ ` a b c d e f g h i j k l m n o p q r s t u v w x y ~ „ † ‰ Š | 0 1 2 3 4 5 6 7 8 9'.split(' ');
+const PAIRS=[['ক্ষ','¶'],['জ্ঞ','Á'],['ঞ্চ','Â'],['ঙ্গ','½'],['ক্ত','³'],['আ','Av'],['্য','¨'],['্র','Ö'],['্','&'],...U.map((u,i)=>[u,B[i]])];
+const nfc=s=>s.normalize('NFC').replace(/\u09a1\u09bc/g,'ড়').replace(/\u09a2\u09bc/g,'ঢ়').replace(/\u09af\u09bc/g,'য়');
+const CL='(?:[ক-হড়ঢ়য়ৎ](?:্[ক-হড়ঢ়য়])*)';
+function toB(s){s=nfc(s).replace(/\u09cb/g,'\u09c7\u09be').replace(/\u09cc/g,'\u09c7\u09d7').replace(new RegExp(`(${CL})([িেৈ])`,'g'),'$2$1').replace(new RegExp(`র্(${CL})`,'g'),'$1©');for(const[u,b]of PAIRS)s=s.split(u).join(b);return s}
+function toU(s){s=s.replace(/‡/g,'†').replace(/ˆ/g,'‰').replace(/«/g,'Ö');for(const[u,b]of [...PAIRS].sort((a,b)=>b[1].length-a[1].length))s=s.split(b).join(u);return nfc(s.replace(new RegExp(`(${CL})©`,'g'),'র্$1').replace(new RegExp(`([িেৈ])(${CL})`,'g'),'$2$1').replace(/\u09c7\u09be/g,'\u09cb').replace(/\u09c7\u09d7/g,'\u09cc'))}
+// Phonetic
+const C={kkh:'ক্ষ',kh:'খ',gh:'ঘ',Ng:'ঙ',ng:'ং',ch:'ছ',jh:'ঝ',NG:'ঞ',Th:'ঠ',Dh:'ঢ',th:'থ',dh:'ধ',ph:'ফ',bh:'ভ',sh:'শ',Sh:'ষ',Rh:'ঢ়',k:'ক',g:'গ',c:'চ',j:'জ',T:'ট',D:'ড',N:'ণ',t:'ত',d:'দ',n:'ন',p:'প',f:'ফ',b:'ব',v:'ভ',m:'ম',z:'য',r:'র',l:'ল',s:'স',h:'হ',R:'ড়',y:'য়',Y:'য়'},W={OI:['ঐ','ৈ'],OU:['ঔ','ৌ'],rri:['ঋ','ৃ'],a:['আ','া'],i:['ই','ি'],I:['ঈ','ী'],u:['উ','ু'],U:['ঊ','ূ'],e:['এ','ে'],O:['ও','ো'],o:['অ','']},RX=new RegExp([...Object.keys(W),...Object.keys(C),',,','\\.'].sort((a,b)=>b.length-a.length).join('|'),'g');
+function phon(s){let con=false;return s.split(RX).reduce((o,gap,i)=>{if(i){const t=s.match(RX)[i-1];if(W[t]){o+=W[t][con?1:0];con=false}else if(C[t]){o+=C[t];con=t!='ng'}else{o+=t=='.'?'।':'্';con=false}}if(gap){o+=gap;con=false}return o},'')}
+Object.assign(X,{
+async 'protect-pdf'(){const pw=V('password');if(!/^[\x20-\x7e]{4,32}$/.test(pw))throw Error('Use a password of 4 to 32 English characters');await relock(await open_(),pw,'protected.pdf');say('Basic 40-bit protection: deters casual opening only. Pages are images.')},
+async 'unlock-pdf'(){await relock(await open_(V('password')),'','unlocked.pdf')},
+async 'text-to-pdf'(){await document.fonts.load("32px 'Hind Siliguri'",'অA');const d=await PDFLib.PDFDocument.create();let c,x,y=2000;const flush=async()=>c&&addJpg(d,c,.92,595,842);const line=async t=>{if(y>1600){await flush();[c,x]=canvas(1190,1684);x.fillStyle='#000';x.font="32px 'Hind Siliguri',sans-serif";y=100}x.fillText(t,80,y);y+=52};for(const para of V('body').split('\n')){let l='';for(let w of para.split(' ')){while(x?x.measureText(w).width>1030:w.length>50){if(l){await line(l);l=''}let n=1;while(n<w.length&&(x?x.measureText(w.slice(0,n+1)).width<1000:n<50))n++;await line(w.slice(0,n));w=w.slice(n)}const t=l?l+' '+w:w;if(l&&(x?x.measureText(t).width>1030:t.length>60)){await line(l);l=w}else l=t}await line(l)}await flush();await pdfSave(d,'text.pdf')},
+async 'sign-pdf'(){const s=$('#signature_file').files[0];if(!s)throw Error('Choose a signature image');const{d,p,w,x,y}=await place(),i=await bmp(s),img=await d.embedPng(await(await toBlob(await(async()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);return c})(),'image/png')).arrayBuffer()),sw=w*N('size')/100;p.drawImage(img,{x,y,width:sw,height:sw*i.height/i.width});await pdfSave(d,'signed.pdf')},
+async 'pdf-editor'(){const{d,p,w,x,y}=await place(),t=V('words'),cw=w*Number(V('cover_width'))/100,[c,g]=canvas(10,10),font="40px 'Hind Siliguri',sans-serif";await document.fonts.load(font,t);g.font=font;c.width=Math.ceil(g.measureText(t).width)+4;c.height=60;g.font=font;g.fillStyle='#000';g.fillText(t,2,44);if(cw>0)p.drawRectangle({x,y:y-4,width:cw,height:20,color:PDFLib.rgb(1,1,1)});if(t){const im=await d.embedPng(c.toDataURL());p.drawImage(im,{x,y:y-4,width:c.width*.3,height:18})}await pdfSave(d,'edited.pdf')},
+async 'repair-pdf'(){const s=await PDFLib.PDFDocument.load(await files()[0].arrayBuffer(),{throwOnInvalidObject:false}),d=await PDFLib.PDFDocument.create();(await d.copyPages(s,s.getPageIndices())).forEach(p=>d.addPage(p));await pdfSave(d,'repaired.pdf');say('Rebuilt. Open it and check every page; badly damaged files cannot be recovered.')},
+'bijoy-converter'(){say(V('direction').trim()=='to-unicode'?toU(V('body')):toB(V('body')));say('For Unicode, type to-unicode in Direction. Check conjuncts before use.')},
+'phonetic-typing'(){const s=phon(V('body'));say(s);const b=document.createElement('button');b.textContent='Copy';b.onclick=()=>navigator.clipboard.writeText(s);out.append(b)},
+async 'nid-crop'(){await jpg(draw(await bmp(),1011,638,true),'nid-card.jpg')},
+async 'admit-photo'(){await save(await under(draw(await bmp(),N('width')|0,N('height')|0,true),N('max_kb')),'admit-photo.jpg')},
+'passport-print-sheet':X['photo-print-sheet'],
+'gpa-calculator'(){const gp=m=>{if(!(m>=0&&m<=100))throw Error('Marks must be 0 to 100');return m>=80?5:m>=70?4:m>=60?3.5:m>=50?3:m>=40?2:m>=33?1:0},a=V('marks').split(',').map(v=>gp(v.trim()?Number(v):NaN)),f=V('fourth_subject_mark').trim(),extra=f?Math.max(0,gp(Number(f))-2):0;say(a.includes(0)?'GPA 0.00 (failed subject)':'GPA '+Math.min(5,(a.reduce((x,y)=>x+y)+extra)/a.length).toFixed(2))},
+async 'spot-healing'(){const c=await full(),x=c.getContext('2d');c.style.cssText='max-width:100%;touch-action:manipulation;cursor:crosshair';c.onclick=e=>{const b=c.getBoundingClientRect(),px=(e.clientX-b.left)*c.width/b.width,py=(e.clientY-b.top)*c.height/b.height,r=N('brush'),sx=px+(px>c.width/2?-2.2:2.2)*r,[t,g]=canvas(2*r,2*r);g.drawImage(c,sx-r,py-r,2*r,2*r,0,0,2*r,2*r);g.globalCompositeOperation='destination-in';const m=g.createRadialGradient(r,r,r*.5,r,r,r);m.addColorStop(0,'#000');m.addColorStop(1,'#0000');g.fillStyle=m;g.fillRect(0,0,2*r,2*r);x.drawImage(t,px-r,py-r)};const b=document.createElement('button');b.textContent='Download';b.className='go';b.onclick=()=>png(c,'healed.png');say('Tap each spot, then press Download.');out.append(c,b)},
+async 'background-remover'(){const c=await full(),x=c.getContext('2d'),a=x.getImageData(0,0,c.width,c.height),d=a.data,W=c.width,H=c.height,t=N('tolerance'),seen=new Uint8Array(W*H),q=[],ref=[d[0],d[1],d[2]],add=p=>{if(!seen[p]&&Math.hypot(d[p*4]-ref[0],d[p*4+1]-ref[1],d[p*4+2]-ref[2])<=t){seen[p]=1;q.push(p)}};for(let i=0;i<W;i++){add(i);add(W*(H-1)+i)}for(let j=0;j<H;j++){add(j*W);add(j*W+W-1)}while(q.length){const p=q.pop();d[p*4+3]=0;if(p%W)add(p-1);if(p%W<W-1)add(p+1);if(p>=W)add(p-W);if(p<W*(H-1))add(p+W)}x.putImageData(a,0,0);await png(c,'no-background.png')},
+async 'image-upscaler'(){const i=await bmp(),k=Math.min(N('times'),4);if(i.width*i.height*k*k>4e7)throw Error('Result would be too large');const[c,x]=canvas(i.width*k|0,i.height*k|0);x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);await png(c,'upscaled.png')},
+async 'heic-to-jpg'(){const f=files()[0];await lib('heic2any@0.0.4/dist/heic2any.min.js');const r=await heic2any({blob:f,toType:'image/jpeg'}).catch(()=>{throw Error('Could not read this HEIC file')});[r].flat().forEach((b,n)=>save(b,`photo-${n+1}.jpg`))},
+'image-to-text':()=>ocr('eng'),ocr:()=>ocr('eng+ben'),
+async 'qr-scanner'(){const c=await full();await lib('jsqr@1.4.0/dist/jsQR.js');const d=c.getContext('2d').getImageData(0,0,c.width,c.height),r=jsQR(d.data,c.width,c.height);if(!r)throw Error('No QR code found');say(r.data)},
+async 'barcode-generator'(){await lib('jsbarcode@3.11.6/dist/JsBarcode.all.min.js');const c=document.createElement('canvas');try{JsBarcode(c,V('code'))}catch{throw Error('Use English letters and numbers')}await png(c,'barcode.png')}});
+for(const k in X){const f=X[k];X[k]=async()=>{try{await f()}catch(e){out.textContent='⚠️ '+e.message}}}
