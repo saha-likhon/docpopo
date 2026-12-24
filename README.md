@@ -1,30 +1,97 @@
-# Docpopo (64 tools)
-Static site, no build step.
+# Docpopo v2
 
-## Deploy to GitHub Pages
-1. Unzip and copy everything to the root of your `docpopo` repository (replacing the old files).
-2. Commit and push. In Settings → Pages choose "Deploy from a branch", `main`, `/ (root)`.
+64 browser tools in 6 categories. Files are processed on the device.
 
-Local test: `python3 -m http.server`, then open http://localhost:8000 . Old `tool-name.html` links redirect.
+## Run
+Unzip and open `index.html` in a current Chrome, Edge, Firefox or Safari. No build step.
+Optional local server: `python -m http.server 8000`, then open http://localhost:8000
 
-## Tools
+## Deploy
+Upload the whole folder to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages). HTTPS is recommended.
 
-**PDF (20)**: Merge PDF, JPG to PDF, Split PDF, Rotate PDF, Delete PDF Pages, Watermark PDF, Page Numbers, Compress PDF, PDF to JPG, PDF to Text, Scan to PDF, Protect PDF, Unlock PDF, Text to PDF, Sign PDF, PDF Editor, Repair PDF, PDF to Word, Word to PDF, PDF/A Converter
+## Files
+`index.html` home, categories and tools; `popular.html` top 12; `faq.html`; `tools.js` tool logic; `app.js` interface; `style.css`.
 
-**Image (10)**: Image Compressor, Resize Image to KB, Image Resizer, Format Converter, Image Cropper, Photo Enhance, Spot Healing Brush, Background Remover, Image Upscaler, HEIC to JPG
+## Libraries
+pdf-lib (MIT), PDF.js (Apache-2.0), JSZip (MIT or GPLv3), qrcode-generator (MIT), Hind Siliguri font (OFL).
 
-**Bangladesh (11)**: Job Application Photo, Signature Resizer, Passport Photo Maker, Photo Print Sheet, Bangla OCR, Bijoy Unicode Converter, Bangla Typing Phonetic, NID Photo Crop, Admit Card Photo, Passport Photo Print Sheet, GPA Calculator BD
+## Tools (64)
 
-**Utility (11)**: QR Code Generator, Age Calculator, Word Counter, Percentage Calculator, Password Generator, JSON Formatter, Unit Converter, Image to Text, OCR English+Bangla, QR Code Scanner, MP4 to MP3
+### PDF Tools (12)
+1. Merge PDF
+2. Split PDF
+3. Extract Pages
+4. Delete Pages
+5. Reorder Pages
+6. Rotate PDF
+7. Add Page Numbers
+8. Watermark PDF
+9. Images to PDF
+10. PDF to Images
+11. PDF to Text
+12. Text to PDF
 
-**Social (7)**: Watermark Image, Profile Picture Maker, Meme Generator, Social Image Resizer, Fancy Text Generator, Caption Formatter, Hashtag Generator
+### Image Tools (12)
+13. Resize Image
+14. Compress Image
+15. Crop Image
+16. Rotate Image
+17. Flip Image
+18. Grayscale
+19. Invert Colours
+20. Brightness & Contrast
+21. Blur Image
+22. Text on Image
+23. Round Corners
+24. Colour Palette
 
-**Business (5)**: EMI Calculator, Invoice Generator, Service Agreement, CV Builder, Barcode Generator
+### Photostat & Print (10)
+25. Passport Photo Sheet
+26. ID Card Copy
+27. B&W Photocopy
+28. Clean a Scan
+29. Pages per Sheet
+30. Booklet Order
+31. Add Print Margins
+32. Print Cost Calculator
+33. Stamp a Document
+34. Lined Paper Maker
 
-## Limitations
-- PDF to Word keeps text structure only. Scans need OCR.
-- Word to PDF produces image-based pages with simplified layout.
-- PDF/A output is image-based and not certified. Check with veraPDF if required.
-- MP4 to MP3 is limited by device memory.
-- Background remover, upscaler, repair, unlock and protect are approximate or basic.
-- pdf.js, docx, mammoth, html2pdf, ffmpeg, tesseract and others load from jsDelivr and need internet.
+### Text Tools (12)
+35. Word Counter
+36. Case Converter
+37. Remove Duplicate Lines
+38. Sort Lines
+39. Reverse Text
+40. Find and Replace
+41. Remove Extra Spaces
+42. Slug Maker
+43. Lorem Ipsum
+44. Compare Texts
+45. Number Lines
+46. Extract Emails & Links
+
+### Converter Tools (10)
+47. Length Converter
+48. Weight Converter
+49. Area Converter
+50. Data Size Converter
+51. Speed Converter
+52. Temperature Converter
+53. Number Base Converter
+54. Base64 Encode & Decode
+55. JSON and CSV
+56. Image Format Converter
+
+### Utility Tools (8)
+57. QR Code Generator
+58. Password Generator
+59. UUID Generator
+60. Age Calculator
+61. Date Difference
+62. Percentage Calculator
+63. Countdown Timer
+64. Hash Generator
+
+## Popular 12
+Merge PDF, Compress Image, Images to PDF, Resize Image, Passport Photo Sheet, PDF to Images, Split PDF, QR Code Generator, ID Card Copy, Word Counter, Password Generator, Image Format Converter
