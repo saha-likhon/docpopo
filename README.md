@@ -1,4 +1,6 @@
-# Docpopo v2
+# Docpopo v3
+
+Design: Lovable "Docpopo Everyday Tools" (approved by owner 25 Dec 2026), applied over the working 64 tools. Design source repo: saha-likhon/docpopo-everyday-tools (private).
 
 64 browser tools in 6 categories. Files are processed on the device.
 
@@ -10,7 +12,7 @@ Optional local server: `python -m http.server 8000`, then open http://localhost:
 Upload the whole folder to any static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages). HTTPS is recommended.
 
 ## Files
-`index.html` home, categories and tools; `popular.html` top 12; `faq.html`; `tools.js` tool logic; `app.js` interface; `style.css`.
+`index.html` home, categories and tools; `popular.html` top 12; `faq.html`; `tools.js` tool logic; `icons.js` Lucide icons + tool names/descriptions; `app.js` interface; `style.css`; `logo.jpg`; `CNAME` custom domain.
 
 ## Libraries
 pdf-lib (MIT), PDF.js (Apache-2.0), JSZip (MIT or GPLv3), qrcode-generator (MIT), Hind Siliguri font (OFL).
